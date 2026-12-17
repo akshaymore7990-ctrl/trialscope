@@ -77,6 +77,19 @@ class TestCore(unittest.TestCase):
         self.assertNotIn("NCT_FUTURE", started_part)
         self.assertIn("NCT_FUTURE", upcoming_part)
 
+class TestGuards(unittest.TestCase):
+    def test_enrollment_outlier_excluded(self):
+        big = parse_study(make_study("NCT00000002", "2025-01"))
+        big.enrollment = 150_000_000
+        ok = parse_study(STUDY)
+        s = summarize([ok, big])
+        self.assertEqual(s["total_enrollment"], 40)
+        self.assertEqual(s["enrollment_outliers"], 1)
+        self.assertIn("excludes 1 entries", render_markdown("x", s, [ok, big]))
 
+    def test_cap_note(self):
+        s = summarize([parse_study(STUDY)])
+        s["capped"] = True
+        self.assertIn("cap", render_markdown("x", s, [parse_study(STUDY)]))
 if __name__ == "__main__":
     unittest.main()
