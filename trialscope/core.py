@@ -121,8 +121,8 @@ def fetch_trials(*, condition=None, intervention=None, sponsor=None,
 
 
 def summarize(trials: list[Trial]) -> dict:
-    enroll = [t.enrollment for t in trials if t.enrollment]
-        typical = [e for e in enroll if e <= ENROLLMENT_OUTLIER]
+        enroll = [t.enrollment for t in trials if t.enrollment]
+    typical = [e for e in enroll if e <= ENROLLMENT_OUTLIER]
     phases = Counter(p for t in trials for p in t.phases)
     n = len(trials)
     return {
@@ -183,9 +183,10 @@ def render_markdown(label: str, summary: dict, trials: list[Trial],
            if summary.get("enrollment_outliers") else ""),
         f"- Median enrollment: **{median if median is not None else 'n/a'}**", "",
         "## By phase", "",
-        "_Multi-phase trials (e.g. Phase 1/2) count in each phase._", "",
+        "_Multi-phase trials (e.g. Phase 1/2) count in each phase._", "",        
         "| Phase | Trials |", "|---|---|",
-    ]    if summary.get("capped"):
+    ]
+    if summary.get("capped"):
         at = lines.index("## By phase")
         lines[at:at] = [f"> **Note:** the {summary['total']}-trial cap (`-n`) was reached, so "
                         "this is a sample, not the full landscape. Rerun with a higher `-n`.", ""]
