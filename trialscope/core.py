@@ -134,16 +134,43 @@ def summarize(trials: list[Trial]) -> dict:
     }
 
 
+def split_by_start(trials: list[Trial], today: str, top_n: int = 15):
+    """Return (recently_started, upcoming). Trials with no start date are skipped.
+
+    Dates are ISO strings ("2025-06" or "2025-06-15"), so string comparison works.
+    A month-only date in the current month counts as started.
+    """
+    dated = [t for t in trials if t.start_date]
+    started = sorted((t for t in dated if t.start_date <= today),
+                     key=lambda t: t.start_date, reverse=True)[:top_n]
+    upcoming = sorted((t for t in dated if t.start_date > today),
+                      key=lambda t: t.start_date)[:top_n]
+    return started, upcoming
+
+
 def _cell(text: str, limit: int = 80) -> str:
     text = (text or "").replace("|", "\\|").replace("\n", " ")
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def render_markdown(label: str, summary: dict, trials: list[Trial], top_n: int = 15) -> str:
+def _trial_table(rows: list[Trial]) -> list[str]:
+    if not rows:
+        return ["_None._"]
+    out = ["| NCT | Title | Phase | Status | Sponsor | Start |",
+           "|---|---|---|---|---|---|"]
+    for t in rows:
+        out.append(f"| [{t.nct_id}]({t.url}) | {_cell(t.title)} | {'/'.join(t.phases)} "
+                   f"| {t.status} | {_cell(t.sponsor, 40)} | {t.start_date} |")
+    return out
+
+
+def render_markdown(label: str, summary: dict, trials: list[Trial],
+                    top_n: int = 15, today: str | None = None) -> str:
+    today = today or date.today().isoformat()
     median = summary["median_enrollment"]
     lines = [
         f"# Trial landscape: {label}", "",
-        f"_Source: ClinicalTrials.gov API v2, pulled {date.today().isoformat()}._", "",
+        f"_Source: ClinicalTrials.gov API v2, pulled {today}._", "",
         f"- Trials retrieved: **{summary['total']}**",
         f"- Industry-sponsored (lead sponsor): **{summary['industry_share']:.0%}**",
         f"- Total enrollment (planned + actual): **{summary['total_enrollment']:,}**",
@@ -157,11 +184,10 @@ def render_markdown(label: str, summary: dict, trials: list[Trial], top_n: int =
     lines += [f"| {s} | {c} |" for s, c in summary["by_status"]]
     lines += ["", "## Top lead sponsors", "", "| Sponsor | Trials |", "|---|---|"]
     lines += [f"| {_cell(s)} | {c} |" for s, c in summary["top_sponsors"]]
-    lines += ["", f"## {top_n} most recent starts", "",
-              "| NCT | Title | Phase | Status | Sponsor | Start |",
-              "|---|---|---|---|---|---|"]
-    recent = sorted(trials, key=lambda t: t.start_date, reverse=True)[:top_n]
-    for t in recent:
-        lines.append(f"| [{t.nct_id}]({t.url}) | {_cell(t.title)} | {'/'.join(t.phases)} "
-                     f"| {t.status} | {_cell(t.sponsor, 40)} | {t.start_date} |")
+
+    started, upcoming = split_by_start(trials, today, top_n)
+    lines += ["", f"## Recently started (latest {top_n}, start date on or before {today})", ""]
+    lines += _trial_table(started)
+    lines += ["", f"## Upcoming (next {top_n} planned starts after {today})", ""]
+    lines += _trial_table(upcoming)
     return "\n".join(lines) + "\n"
