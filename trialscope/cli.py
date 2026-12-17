@@ -37,7 +37,12 @@ def main(argv=None) -> int:
         return 1
 
     label = " / ".join(x for x in (args.condition, args.intervention, args.sponsor) if x)
-    report = render_markdown(label, summarize(trials), trials)
+    summary = summarize(trials)
+    summary["capped"] = len(trials) >= args.max
+    if summary["capped"]:
+        print(f"warning: hit the -n cap ({args.max}); results are a sample. "
+              "Use a higher -n for the full landscape.", file=sys.stderr)
+    report = render_markdown(label, summary, trials)
 
     if args.md:
         with open(args.md, "w", encoding="utf-8") as f:
