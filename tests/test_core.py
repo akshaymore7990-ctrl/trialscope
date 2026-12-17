@@ -1,6 +1,8 @@
+import copy
 import unittest
 
-from trialscope.core import build_params, parse_study, render_markdown, summarize
+from trialscope.core import (build_params, parse_study, render_markdown,
+                             split_by_start, summarize)
 
 STUDY = {"protocolSection": {
     "identificationModule": {"nctId": "NCT00000001", "briefTitle": "A | test trial"},
@@ -10,6 +12,13 @@ STUDY = {"protocolSection": {
     "conditionsModule": {"conditions": ["ALS"]},
     "armsInterventionsModule": {"interventions": [{"name": "AB-101"}]},
 }}
+
+
+def make_study(nct_id, start):
+    s = copy.deepcopy(STUDY)
+    s["protocolSection"]["identificationModule"]["nctId"] = nct_id
+    s["protocolSection"]["statusModule"]["startDateStruct"]["date"] = start
+    return s
 
 
 class TestCore(unittest.TestCase):
@@ -47,9 +56,26 @@ class TestCore(unittest.TestCase):
 
     def test_markdown_escapes_pipes(self):
         trials = [parse_study(STUDY)]
-        md = render_markdown("ALS", summarize(trials), trials)
+        md = render_markdown("ALS", summarize(trials), trials, today="2026-12-17")
         self.assertIn("A \\| test trial", md)
         self.assertIn("https://clinicaltrials.gov/study/NCT00000001", md)
+
+    def test_split_by_start(self):
+        trials = [parse_study(make_study("NCT_PAST", "2025-06")),
+                  parse_study(make_study("NCT_FUTURE", "2027-03-01")),
+                  parse_study(make_study("NCT_NODATE", ""))]
+        started, upcoming = split_by_start(trials, "2026-12-17")
+        self.assertEqual([t.nct_id for t in started], ["NCT_PAST"])
+        self.assertEqual([t.nct_id for t in upcoming], ["NCT_FUTURE"])
+
+    def test_markdown_sections_separate(self):
+        trials = [parse_study(make_study("NCT_PAST", "2025-06")),
+                  parse_study(make_study("NCT_FUTURE", "2027-03-01"))]
+        md = render_markdown("ALS", summarize(trials), trials, today="2026-12-17")
+        started_part, upcoming_part = md.split("## Upcoming")
+        self.assertIn("NCT_PAST", started_part)
+        self.assertNotIn("NCT_FUTURE", started_part)
+        self.assertIn("NCT_FUTURE", upcoming_part)
 
 
 if __name__ == "__main__":
