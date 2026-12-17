@@ -13,6 +13,7 @@ from datetime import date
 
 BASE_URL = "https://clinicaltrials.gov/api/v2/studies"
 USER_AGENT = "trialscope/0.1 (+https://github.com/akshaymore7990-ctrl/trialscope)"
+ENROLLMENT_OUTLIER = 100_000  # registry entries above this are usually typos
 PHASE_ORDER = {"EARLY_PHASE1": 0, "PHASE1": 1, "PHASE2": 2, "PHASE3": 3, "PHASE4": 4, "NA": 5}
 
 
