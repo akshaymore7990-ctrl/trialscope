@@ -122,6 +122,7 @@ def fetch_trials(*, condition=None, intervention=None, sponsor=None,
 
 def summarize(trials: list[Trial]) -> dict:
     enroll = [t.enrollment for t in trials if t.enrollment]
+        typical = [e for e in enroll if e <= ENROLLMENT_OUTLIER]
     phases = Counter(p for t in trials for p in t.phases)
     n = len(trials)
     return {
@@ -130,7 +131,9 @@ def summarize(trials: list[Trial]) -> dict:
         "by_phase": sorted(phases.items(), key=lambda kv: PHASE_ORDER.get(kv[0], 99)),
         "top_sponsors": Counter(t.sponsor for t in trials).most_common(10),
         "industry_share": (sum(t.sponsor_class == "INDUSTRY" for t in trials) / n) if n else 0.0,
-        "total_enrollment": sum(enroll),
+        "total_enrollment": sum(typical),
+        "enrollment_outliers": len(enroll) - len(typical),
+        "capped": False,
         "median_enrollment": statistics.median(enroll) if enroll else None,
     }
 
@@ -174,12 +177,18 @@ def render_markdown(label: str, summary: dict, trials: list[Trial],
         f"_Source: ClinicalTrials.gov API v2, pulled {today}._", "",
         f"- Trials retrieved: **{summary['total']}**",
         f"- Industry-sponsored (lead sponsor): **{summary['industry_share']:.0%}**",
-        f"- Total enrollment (planned + actual): **{summary['total_enrollment']:,}**",
+                f"- Total enrollment (planned + actual): **{summary['total_enrollment']:,}**"
+        + (f" _(excludes {summary['enrollment_outliers']} entries over "
+           f"{ENROLLMENT_OUTLIER:,}, likely registry typos)_"
+           if summary.get("enrollment_outliers") else ""),
         f"- Median enrollment: **{median if median is not None else 'n/a'}**", "",
         "## By phase", "",
         "_Multi-phase trials (e.g. Phase 1/2) count in each phase._", "",
         "| Phase | Trials |", "|---|---|",
-    ]
+    ]    if summary.get("capped"):
+        at = lines.index("## By phase")
+        lines[at:at] = [f"> **Note:** the {summary['total']}-trial cap (`-n`) was reached, so "
+                        "this is a sample, not the full landscape. Rerun with a higher `-n`.", ""]
     lines += [f"| {p} | {c} |" for p, c in summary["by_phase"]]
     lines += ["", "## By status", "", "| Status | Trials |", "|---|---|"]
     lines += [f"| {s} | {c} |" for s, c in summary["by_status"]]
