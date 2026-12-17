@@ -121,7 +121,7 @@ def fetch_trials(*, condition=None, intervention=None, sponsor=None,
 
 
 def summarize(trials: list[Trial]) -> dict:
-        enroll = [t.enrollment for t in trials if t.enrollment]
+    enroll = [t.enrollment for t in trials if t.enrollment]
     typical = [e for e in enroll if e <= ENROLLMENT_OUTLIER]
     phases = Counter(p for t in trials for p in t.phases)
     n = len(trials)
